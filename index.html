@@ -995,7 +995,7 @@ var TOOLS=[
  {id:"amigo-secreto",cat:"organize",tile:"🤫",name:L("Amigo secreto","Secret Santa","Amigo secreto"),
   desc:L("Sorteio local com exclusões e mensagem pronta para cada participante.",
     "Local draw with exclusions and a ready message for each participant.",
-    "Sorteo local con exclusiones y mensaje listo para cada participante."),render:renderAmigo},
+    "Sorteo local con exclusiones y mensaje listo para cada participante."),render:function(v){renderAmigoNew(v)}},
  {id:"checklist",cat:"organize",tile:"✅",name:L("Checklist da festa","Party checklist","Checklist de la fiesta"),
   desc:L("Tarefas antes, no dia e depois da festa, com progresso e itens seus.",
     "Tasks before, on the day and after the party, with progress and your own items.",
@@ -1129,6 +1129,248 @@ renderHome();
     if(initial){openToolById(initial);bambuToolTitle(initial);}
   }
 })();
+</script>
+<script>
+const AS_CSS="\n:host{color-scheme:light dark;--bg:#fdf6ec;--surface:#fff;--surface2:#fdeeda;--ink:#2b1608;--muted:#7a5c48;--line:#f0dcc4;--accent:#c2255c;--accent2:#145c2e;--gold:#e8a013;--err:#c0392b;--ok:#1e7d46;--shadow:0 8px 30px rgb(90 40 0/.12)}\n@media(prefers-color-scheme:dark){:host{--bg:#171008;--surface:#241809;--surface2:#2f2010;--ink:#fdf1e0;--muted:#c9a888;--line:#453019;--accent:#ff6b9d;--accent2:#7ee2a8;--shadow:0 8px 30px rgb(0 0 0/.45)}}\n*{box-sizing:border-box}main{margin:0;font-family:system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}\na{color:var(--accent)}header{display:flex;align-items:center;gap:12px;padding:14px 18px;max-width:980px;margin:0 auto}\n.logo{width:44px;height:44px;border-radius:12px;background:var(--accent2);display:grid;place-items:center;font-size:24px}\nheader h1{font-size:1.25rem;margin:0}header p{margin:0;color:var(--muted);font-size:.9rem}\n.badge{margin-left:auto;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 14px;text-decoration:none;font-weight:600;font-size:.85rem}\nmain{max-width:980px;margin:0 auto;padding:8px 18px 40px}\n.hero{text-align:center;padding:26px 10px 8px}.hero h2{font-size:clamp(1.7rem,5vw,2.6rem);margin:0 0 8px}\n.hero p{color:var(--muted);max-width:640px;margin:0 auto}\n.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:var(--shadow);margin:18px 0}\nlabel{display:block;font-weight:600;margin:14px 0 6px;font-size:.95rem}\ninput,select{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:1rem}\n.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:640px){.grid2{grid-template-columns:1fr}}\n.part{display:grid;grid-template-columns:1fr 1.2fr auto;gap:10px;margin:10px 0}@media(max-width:640px){.part{grid-template-columns:1fr auto}.part input[type=email]{grid-column:1/-1}}\nbutton{cursor:pointer;border:0;border-radius:12px;padding:12px 20px;font-size:1rem;font-weight:700;background:var(--accent);color:#fff}\nbutton.sec{background:var(--surface2);color:var(--ink);border:1px solid var(--line)}\nbutton.green{background:var(--accent2);color:#fff}button:disabled{opacity:.5;cursor:default}\n.big{width:100%;padding:16px;font-size:1.15rem;margin-top:20px}\n.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.muted{color:var(--muted)}.err{color:var(--err);font-weight:600}.ok{color:var(--ok);font-weight:600}\ntable{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}\n.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:700;background:var(--surface2)}\n.pill.ok{background:#d9f2e3;color:#145c2e}.pill.wait{background:#fdeeda;color:#8a5a00}\n.small{font-size:.85rem}.actions button{padding:7px 12px;font-size:.85rem;margin:2px}\n#drawStage{text-align:center;padding:30px 10px;display:none}\n#drawName{font-size:clamp(2rem,8vw,3.4rem);font-weight:800;min-height:1.3em}\n.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}\n.confetti i{position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;animation:fall linear forwards}\n@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}\n.gift{font-size:110px;cursor:pointer;display:inline-block;animation:bob 1.6s ease-in-out infinite;background:none;border:0}\n@keyframes bob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-14px) rotate(3deg)}}\n.revealName{font-size:clamp(2.2rem,9vw,4rem);font-weight:900;color:var(--accent);margin:10px 0;animation:pop .6s ease}\n@keyframes pop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}\nfooter{max-width:980px;margin:0 auto;padding:20px 18px 44px;color:var(--muted);font-size:.9rem}\nfooter nav{display:flex;flex-wrap:wrap;gap:8px 16px;margin:10px 0}\n.audit{font-size:.88rem}.audit li{margin:4px 0}\n.lang{margin-left:8px}.lang button{padding:5px 10px;font-size:.82rem}\n";
+
+"use strict";
+/* Backend (Cloudflare Worker) quando publicado: ex. "https://bambu-amigo-secreto-api.marioaugusto23.workers.dev"
+   Vazio = modo local: sorteio no navegador, links secretos cifrados, envio por WhatsApp/e-mail do organizador. */
+const API_BASE = "";
+
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const ub64=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+const fmtDate=d=>d?new Date(d+"T12:00:00").toLocaleDateString("pt-BR"):"";
+const now=()=>new Date().toISOString();
+const fmtTs=t=>new Date(t).toLocaleString("pt-BR");
+
+/* ---------- Sorteio: derangement com exclusões (backtracking embaralhado) ---------- */
+function drawAssignments(names, exclusions){
+  const n=names.length, banned=names.map(()=>new Set());
+  exclusions.forEach(([a,b])=>{ if(banned[a]) banned[a].add(b); });
+  const order=[...Array(n).keys()];
+  for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  const taken=new Array(n).fill(false), result=new Array(n).fill(-1);
+  function bt(k){
+    if(k===n) return true;
+    const giver=order[k];
+    const cands=[...Array(n).keys()].filter(r=>r!==giver&&!taken[r]&&!banned[giver].has(r));
+    for(let i=cands.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[cands[i],cands[j]]=[cands[j],cands[i]];}
+    for(const r of cands){ taken[r]=true; result[giver]=r; if(bt(k+1)) return true; taken[r]=false; result[giver]=-1; }
+    return false;
+  }
+  return bt(0)?result:null;
+}
+/* ---------- Link secreto cifrado (modo local) ---------- */
+async function makeSecretLink(payload){
+  const key=await crypto.subtle.generateKey({name:"AES-GCM",length:256},true,["encrypt","decrypt"]);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const data=new TextEncoder().encode(JSON.stringify(payload));
+  const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,data);
+  const raw=await crypto.subtle.exportKey("raw",key);
+  const packed=new Uint8Array(iv.length+ct.byteLength); packed.set(iv); packed.set(new Uint8Array(ct),iv.length);
+  return location.origin+"/festa/amigo-secreto/#"+"/revelar/"+b64u(packed)+"."+b64u(raw);
+}
+async function openSecretLink(token){
+  const [packedB64,keyB64]=token.split(".");
+  const packed=ub64(packedB64), iv=packed.slice(0,12), ct=packed.slice(12);
+  const key=await crypto.subtle.importKey("raw",ub64(keyB64),{name:"AES-GCM"},false,["decrypt"]);
+  const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv},key,ct);
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+function confetti(){
+  const box=document.createElement("div");box.className="confetti";
+  const colors=["#c2255c","#145c2e","#e8a013","#ff8fab","#7ee2a8","#ffd166"];
+  for(let i=0;i<90;i++){const p=document.createElement("i");p.style.left=Math.random()*100+"vw";p.style.background=colors[i%colors.length];p.style.animationDuration=(2.2+Math.random()*2)+"s";p.style.animationDelay=(Math.random()*.7)+"s";box.appendChild(p);}
+  document.body.appendChild(box); setTimeout(()=>box.remove(),5200);
+}
+/* ---------- Estado local do organizador ---------- */
+const LS="bambu-amigo-secreto-grupo";
+const loadGroup=()=>{try{return JSON.parse(localStorage.getItem(LS))}catch{return null}};
+const saveGroup=g=>localStorage.setItem(LS,JSON.stringify(g));
+let participants=[{name:"",email:""},{name:"",email:""},{name:"",email:""},{name:"",email:""}];
+let exclusions=[];
+function renderCreate(msg=""){
+  const g=loadGroup();
+  app.innerHTML=`
+  <section class="hero"><h2>🎄 Amigo secreto sem dor de cabeça</h2>
+  <p>Crie o grupo, sorteie uma vez e pronto: o resultado fica <strong>travado e rastreável</strong>. Cada pessoa recebe um link secreto e só descobre quem ela tirou. A roda não se desfaz sozinha.</p></section>
+  ${g&&g.drawn?`<div class="card"><strong>Você já tem um grupo sorteado:</strong> ${esc(g.groupName)} (${g.participants.length} pessoas, sorteado em ${fmtTs(g.drawnAt)}).
+  <div class="row" style="margin-top:12px"><button onclick="renderOrganizer()">Abrir painel do organizador</button>
+  <button class="sec" onclick="if(confirm('Apagar o grupo salvo neste aparelho?')){localStorage.removeItem(LS);renderCreate()}">Apagar e começar outro</button></div></div>`:""}
+  <div class="card">
+    <div class="grid2">
+      <div><label>Nome do grupo</label><input id="groupName" placeholder="Ex.: Família Silva 2026" value="${esc(g?.groupName||"")}"></div>
+      <div><label>Seu nome (organizador)</label><input id="organizer" placeholder="Ex.: Mario" value="${esc(g?.organizer||"")}"></div>
+      <div><label>Valor sugerido (opcional)</label><input id="value" placeholder="Ex.: até R$ 100" value="${esc(g?.value||"")}"></div>
+      <div><label>Data da revelação (opcional)</label><input id="revealDate" type="date" value="${esc(g?.revealDate||"")}"></div>
+    </div>
+    <label>Participantes (nome e e-mail)</label>
+    <div id="parts"></div>
+    <button class="sec" onclick="participants.push({name:'',email:''});renderParts()">+ Adicionar pessoa</button>
+    <label>Quem não pode tirar quem (opcional)</label>
+    <div id="excls"></div>
+    <button class="sec" onclick="addExclusion()">+ Adicionar exclusão</button>
+    ${msg?`<p class="err">${esc(msg)}</p>`:""}
+    <button class="big green" onclick="startDraw()">🎲 Sortear agora</button>
+    <p class="muted small">Ninguém tira a si mesmo. Depois de sorteado, o resultado fica travado: refazer exige uma ação explícita sua e fica registrado no histórico do grupo.</p>
+  </div>
+  <div class="card" id="drawStage"><p class="muted">Sorteando…</p><div id="drawName">🎁</div></div>`;
+  renderParts(); renderExclusions();
+}
+function renderParts(){
+  $("#parts").innerHTML=participants.map((p,i)=>`
+   <div class="part">
+     <input placeholder="Nome" value="${esc(p.name)}" oninput="participants[${i}].name=this.value;renderExclusions()">
+     <input type="email" placeholder="e-mail" value="${esc(p.email)}" oninput="participants[${i}].email=this.value">
+     <button class="sec" title="Remover" onclick="participants.splice(${i},1);renderParts();renderExclusions()">✕</button>
+   </div>`).join("");
+}
+function addExclusion(){ exclusions.push([0,1]); renderExclusions(); }
+function renderExclusions(){
+  const el=$("#excls"); if(!el) return;
+  const opts=sel=>participants.map((p,i)=>`<option value="${i}" ${i===sel?"selected":""}>${esc(p.name||("Pessoa "+(i+1)))}</option>`).join("");
+  el.innerHTML=exclusions.map((e,i)=>`
+   <div class="row" style="margin:8px 0">
+     <select style="flex:1" onchange="exclusions[${i}][0]=+this.value">${opts(e[0])}</select>
+     <span>não pode tirar</span>
+     <select style="flex:1" onchange="exclusions[${i}][1]=+this.value">${opts(e[1])}</select>
+     <button class="sec" onclick="exclusions.splice(${i},1);renderExclusions()">✕</button>
+   </div>`).join("")||'<p class="muted small">Nenhuma exclusão. Casais, por exemplo, podem se excluir aqui.</p>';
+}
+async function startDraw(){
+  const groupName=$("#groupName").value.trim(), organizer=$("#organizer").value.trim();
+  const value=$("#value").value.trim(), revealDate=$("#revealDate").value;
+  const parts=participants.map(p=>({name:p.name.trim(),email:p.email.trim()})).filter(p=>p.name);
+  if(!groupName) return renderCreate("Dê um nome ao grupo.");
+  if(parts.length<3) return renderCreate("Amigo secreto precisa de pelo menos 3 pessoas.");
+  const names=parts.map(p=>p.name);
+  if(new Set(names.map(n=>n.toLowerCase())).size!==names.length) return renderCreate("Tem nome repetido. Diferencie com sobrenome ou apelido.");
+  const excl=exclusions.filter(([a,b])=>a!==b&&parts[a]&&parts[b]);
+  const result=drawAssignments(names,excl);
+  if(!result) return renderCreate("Com essas exclusões o sorteio é impossível. Tire alguma exclusão e tente de novo.");
+  // Animação do sorteio
+  const stage=$("#drawStage"); stage.style.display="block"; stage.scrollIntoView({behavior:"smooth"});
+  const dn=$("#drawName"); let ticks=0;
+  await new Promise(res=>{const iv=setInterval(()=>{dn.textContent=names[Math.floor(Math.random()*names.length)];if(++ticks>26){clearInterval(iv);res();}},90);});
+  dn.textContent="🎉 Sorteado!"; confetti();
+  const version=1, drawnAt=now();
+  const links=[];
+  for(let i=0;i<parts.length;i++){
+    links.push(await makeSecretLink({v:version,group:groupName,giver:parts[i].name,receiver:names[result[i]],value,revealDate,organizer,drawnAt}));
+  }
+  const g={groupName,organizer,value,revealDate,participants:parts,exclusions:excl,drawn:true,version,drawnAt,
+    links,sent:{},audit:[{at:drawnAt,event:`Sorteio realizado (versão ${version}) com ${parts.length} participantes. Resultado travado.`}]};
+  saveGroup(g);
+  setTimeout(renderOrganizer,900);
+}
+function renderOrganizer(){
+  const g=loadGroup(); if(!g||!g.drawn) return renderCreate();
+  const rows=g.participants.map((p,i)=>{
+    const link=g.links[i];
+    const msg=`Oi, ${p.name}! 🎁 Você entrou no amigo secreto "${g.groupName}"${g.value?` (valor sugerido: ${g.value})`:""}${g.revealDate?`, revelação em ${fmtDate(g.revealDate)}`:""}. Clique para descobrir quem você tirou: ${link}`;
+    return `<tr><td><strong>${esc(p.name)}</strong><br><span class="muted small">${esc(p.email||"sem e-mail")}</span></td>
+    <td>${g.sent[i]?`<span class="pill ok">enviado ${fmtTs(g.sent[i])}</span>`:'<span class="pill wait">não enviado</span>'}
+    ${g.opened&&g.opened[i]?`<br><span class="pill ok">link aberto ${fmtTs(g.opened[i])}</span>`:""}</td>
+    <td class="actions">
+      <button class="sec" onclick="copyLink(${i})">Copiar link</button>
+      <button class="sec" data-msg="${esc(msg)}" onclick="sendWhats(this,${i})">WhatsApp</button>
+      ${p.email?`<button class="sec" data-msg="${esc(msg)}" onclick="sendMail(this,${i},'${esc(p.email)}')">E-mail</button>`:""}
+    </td></tr>`;
+  }).join("");
+  app.innerHTML=`
+  <section class="hero"><h2>🎁 ${esc(g.groupName)}</h2>
+  <p>Sorteado em ${fmtTs(g.drawnAt)} · versão ${g.version} · resultado <strong>travado</strong>${g.value?` · valor sugerido: ${esc(g.value)}`:""}${g.revealDate?` · revelação: ${fmtDate(g.revealDate)}`:""}</p></section>
+  <div class="card">
+    <h3>Enviar o link secreto de cada pessoa</h3>
+    <p class="muted">Você, organizador, <strong>não vê quem tirou quem</strong>. Só vê quem já recebeu${API_BASE?" e quem já abriu o link":""}. ${API_BASE?"":"Envie pelo WhatsApp ou pelo seu e-mail com um clique, ou copie o link."}</p>
+    ${API_BASE?`<button class="green" onclick="sendAllEmails()">📧 Enviar e-mail para todos</button> <span id="mailStatus" class="muted"></span>`:""}
+    <table><thead><tr><th>Participante</th><th>Status</th><th>Enviar</th></tr></thead><tbody>${rows}</tbody></table>
+  </div>
+  <div class="card">
+    <h3>Histórico do grupo (rastreável)</h3>
+    <ul class="audit">${g.audit.map(a=>`<li>${fmtTs(a.at)} — ${esc(a.event)}</li>`).join("")}</ul>
+    <div class="row">
+      <button class="sec" onclick="redraw()">Refazer sorteio (registrado)</button>
+      <button class="sec" onclick="renderCreate()">Voltar</button>
+    </div>
+    <p class="muted small">Refazer gera links novos, invalida os antigos e fica registrado aqui com data e hora. Nunca acontece sozinho.</p>
+  </div>`;
+}
+function copyLink(i){const g=loadGroup();navigator.clipboard.writeText(g.links[i]).then(()=>alert("Link de "+g.participants[i].name+" copiado."));}
+function markSent(i){const g=loadGroup();g.sent[i]=now();g.audit.push({at:now(),event:"Link enviado para "+g.participants[i].name+"."});saveGroup(g);}
+function sendWhats(btn,i){markSent(i);window.open("https://wa.me/?text="+encodeURIComponent(btn.dataset.msg),"_blank");setTimeout(renderOrganizer,600);}
+function sendMail(btn,i,email){markSent(i);const g=loadGroup();location.href="mailto:"+encodeURIComponent(email)+"?subject="+encodeURIComponent("🎁 Amigo secreto "+g.groupName+": veja quem você tirou")+"&body="+encodeURIComponent(btn.dataset.msg);setTimeout(renderOrganizer,600);}
+async function sendAllEmails(){
+  const g=loadGroup(); $("#mailStatus").textContent="Enviando…";
+  try{
+    const r=await fetch(API_BASE+"/groups/"+g.remoteId+"/send-emails",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+g.organizerToken}});
+    const d=await r.json(); if(!r.ok) throw new Error(d.error||r.status);
+    $("#mailStatus").textContent="E-mails enviados: "+d.sent+" de "+g.participants.length+".";
+  }catch(e){ $("#mailStatus").textContent="Não consegui enviar agora ("+e.message+"). Use WhatsApp ou copie os links."; }
+}
+async function redraw(){
+  const g=loadGroup();
+  if(!confirm("Refazer o sorteio de verdade? Os links antigos param de valer e isso fica registrado no histórico.")) return;
+  const names=g.participants.map(p=>p.name);
+  const result=drawAssignments(names,g.exclusions);
+  if(!result) return alert("Com essas exclusões o sorteio é impossível.");
+  g.version++; g.drawnAt=now(); g.sent={}; g.opened={};
+  g.links=[];
+  for(let i=0;i<g.participants.length;i++){
+    g.links.push(await makeSecretLink({v:g.version,group:g.groupName,giver:g.participants[i].name,receiver:names[result[i]],value:g.value,revealDate:g.revealDate,organizer:g.organizer,drawnAt:g.drawnAt}));
+  }
+  g.audit.push({at:now(),event:`Sorteio refeito explicitamente pelo organizador (versão ${g.version}). Links anteriores invalidados.`});
+  saveGroup(g); confetti(); renderOrganizer();
+}
+/* ---------- Revelação ---------- */
+async function renderReveal(token){
+  let data=null;
+  try{ data=await openSecretLink(token); }catch(e){}
+  if(!data && API_BASE){
+    try{ const r=await fetch(API_BASE+"/reveal/"+encodeURIComponent(token)); if(r.ok) data=await r.json(); }catch(e){}
+  }
+  if(!data){
+    app.innerHTML=`<div class="card" style="text-align:center"><div style="font-size:64px">🔒</div>
+    <h2>Este link não vale mais</h2><p class="muted">Ele pode ter sido substituído por um sorteio novo. Peça o link atual para o organizador.</p>
+    <p><a href="${location.pathname}">Criar meu amigo secreto</a></p></div>`; return;
+  }
+  app.innerHTML=`
+  <section class="hero"><h2>🎄 ${esc(data.group)}</h2>
+  <p>Oi, <strong>${esc(data.giver)}</strong>! ${data.organizer?esc(data.organizer)+" organizou este amigo secreto.":""} Toque no presente para descobrir quem você tirou.</p></section>
+  <div class="card" style="text-align:center;padding:44px 22px" id="revealCard">
+    <button class="gift" id="giftBtn" aria-label="Abrir presente">🎁</button>
+    <p class="muted">Toque para revelar</p>
+  </div>`;
+  $("#giftBtn").onclick=()=>{
+    confetti();
+    $("#revealCard").innerHTML=`
+      <p class="muted">Você tirou…</p>
+      <div class="revealName">${esc(data.receiver)}</div>
+      ${data.value?`<p>Valor sugerido: <strong>${esc(data.value)}</strong></p>`:""}
+      ${data.revealDate?`<p>Revelação: <strong>${fmtDate(data.revealDate)}</strong></p>`:""}
+      <p class="muted small">Guarde segredo! 🤫 Só você viu este nome.</p>`;
+  };
+}
+/* ---------- Roteamento ---------- */
+function routeAmigo(){
+  const h=location.hash;
+  if(h.startsWith("#/revelar/")) return renderReveal(h.slice(10));
+  const t=new URLSearchParams(location.search).get("t");
+  if(t) return renderReveal(t);
+  renderCreate();
+}
+
+
+function renderAmigoNew(v){
+  const host=document.createElement("div"); v.appendChild(host);
+  AS_ROOT=host.attachShadow({mode:"open"});
+  AS_ROOT.innerHTML="<style>"+AS_CSS+"</style><main id='app'></main>";
+  app=AS_ROOT.querySelector("#app");
+  routeAmigo();
+}
+
 </script>
 </body>
 </html>
