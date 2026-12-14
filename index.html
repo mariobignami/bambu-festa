@@ -1545,7 +1545,7 @@ async function resendPerson(i){
         : `Reenvio registrado na transparência. O e-mail automático ainda não saiu (${d.reason || "sem chave de envio"}): use WhatsApp ou copie o link.`);
       return renderOrganizer();
     } catch (e) {
-      if (String(e.message).includes("404") || String(e.message).includes("rota")) {
+      if (String(e.message).includes("404") || String(e.message).includes("rota") || String(e.message).includes("sem_acesso")) {
         alert("O servidor ainda está na versão antiga e não aceita reenvio registrado. Use WhatsApp ou copie o link por enquanto.");
         return;
       }
@@ -1582,7 +1582,7 @@ async function changeEmail(i){
         : `E-mail trocado e registrado na transparência. O envio automático ainda não saiu (${d.reason || "sem chave de envio"}): copie o link ou mande por WhatsApp.`);
       return renderOrganizer();
     } catch (e) {
-      if (String(e.message).includes("404") || String(e.message).includes("rota")) {
+      if (String(e.message).includes("404") || String(e.message).includes("rota") || String(e.message).includes("sem_acesso")) {
         alert("O servidor ainda está na versão antiga e não aceita troca de e-mail registrada. Por enquanto, copie o link e mande para o e-mail novo pelo seu correio.");
         return;
       }
@@ -1620,7 +1620,7 @@ async function updateGroupInfo(){
       saveGroup(g); alert(d.changed ? "Alteração salva e registrada para todo o grupo." : "Nada mudou.");
       return renderOrganizer();
     } catch (e) {
-      if (String(e.message).includes("404") || String(e.message).includes("rota"))
+      if (String(e.message).includes("404") || String(e.message).includes("rota") || String(e.message).includes("sem_acesso"))
         return alert("O servidor ainda está na versão antiga e não aceita edição registrada.");
       return alert("Não consegui salvar: " + e.message);
     }
