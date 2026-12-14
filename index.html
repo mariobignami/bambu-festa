@@ -1224,6 +1224,19 @@ function transparencyHtml(audit, groupId){
   </div>`;
 }
 
+function summaryHtml(summary, audit){
+  if (!summary) return "";
+  const people = (summary.participants || []).map(p =>
+    `<li>${esc(p.name)} <span class="muted small">${esc(p.maskedEmail || "")}</span></li>`).join("");
+  const excl = (summary.exclusions || []).map(e => `<li>${esc(e.from)} não pode tirar ${esc(e.to)}</li>`).join("");
+  return `<div class="card">
+    <h3>👥 Resumo do grupo, visível para todos</h3>
+    <p class="muted small">É assim que o grupo reconhece quem entrou, sem participante fantasma. Depois do sorteio não dá para adicionar nem remover pessoa sem refazer, e refazer fica registrado e avisado. O admin vê quem recebeu e quem abriu o link, para rastreio, mas nunca quem tirou quem.</p>
+    <ul class="audit">${people}</ul>
+    ${excl ? `<p><strong>Regras de exclusão:</strong></p><ul class="audit">${excl}</ul>` : `<p class="muted small">Sem regras de exclusão.</p>`}
+    <p class="small">Sorteio refeito: <strong>${summary.redrawCount || 0} vez(es)</strong>.</p>
+  </div>`;
+}
 /* ---------- Criar grupo ---------- */
 function renderCreate(msg = ""){
   const g = loadGroup();
@@ -1243,7 +1256,7 @@ function renderCreate(msg = ""){
       <div><label>Senha do admin</label><input id="adminPw" type="password" autocomplete="new-password" placeholder="Para gerenciar depois"></div>
       <div><label>Repita a senha do admin</label><input id="adminPw2" type="password" autocomplete="new-password" placeholder="Mesma senha"></div>
     </div>
-    <p class="muted small">A senha do admin serve para reenviar o link de alguém ou corrigir um e-mail errado sem refazer o sorteio. Ela fica guardada só como código embaralhado no servidor, e o admin nunca vê quem tirou quem.</p>
+    <p class="muted small">Quem tem a senha gerencia o grupo: reenvia link e corrige e-mail sem refazer o sorteio. Ela fica guardada só como código embaralhado no servidor. Mesmo com a senha, o admin nunca vê quem tirou quem, e tudo que ele faz fica registrado para todo o grupo.</p>
 
     <label>Colar lista de e-mails de uma vez</label>
     <textarea id="bulkList" rows="6" placeholder="Um por linha, do jeito que você tiver:&#10;Maria Silva, maria@email.com&#10;João <joao@email.com>&#10;ana@email.com"></textarea>
@@ -1367,7 +1380,7 @@ async function startDraw(){
   if (new Set(emails).size !== emails.length) return renderCreate("Tem e-mail repetido na lista.");
   const names = parts.map(p => p.name);
   if (new Set(names.map(n => n.toLowerCase())).size !== names.length) return renderCreate("Tem nome repetido. Diferencie com sobrenome ou apelido.");
-  if (!pw || pw.length < 4) return renderCreate("Crie uma senha do admin com pelo menos 4 caracteres. É ela que permite corrigir e-mail depois sem refazer o sorteio.");
+  if (!pw || pw.length < 6) return renderCreate("Crie uma senha do admin com pelo menos 6 caracteres. É ela que permite corrigir e-mail depois sem refazer o sorteio.");
   if (pw !== pw2) return renderCreate("As senhas do admin não batem.");
   // Exclusões apontam para a lista da tela; remapeia para a lista filtrada.
   const indexMap = new Map();
@@ -1466,6 +1479,16 @@ async function renderOrganizer(){
     <div class="row"><button class="green" onclick="sendAllEmails()">📧 Enviar e-mail para todos</button>
     <span id="mailStatus" class="muted"></span></div>
     <table><thead><tr><th>Participante</th><th>Status</th><th>Ações</th></tr></thead><tbody>${rows}</tbody></table>
+  </div>
+  <div class="card">
+    <h3>Editar nome, valor ou data</h3>
+    <p class="muted small">Qualquer alteração entra no histórico visível para todo o grupo. O sorteio não muda. Sorteio refeito até agora: <strong>${Math.max(0, g.version - 1)} vez(es)</strong>.</p>
+    <div class="grid2">
+      <div><label>Nome do grupo</label><input id="editGroupName" value="${esc(g.groupName)}"></div>
+      <div><label>Valor sugerido</label><input id="editValue" value="${esc(g.value || "")}"></div>
+      <div><label>Data da revelação</label><input id="editRevealDate" type="date" value="${esc(g.revealDate || "")}"></div>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="sec" onclick="updateGroupInfo()">Salvar alteração (registrada)</button></div>
   </div>
   ${transparencyHtml((g.audit || []).filter(a => a.public), g.remoteId)}
   <div class="card">
@@ -1584,6 +1607,28 @@ async function sendAllEmails(){
     if (d.sent) setTimeout(renderOrganizer, 800);
   } catch (e){ st.textContent = "Não consegui enviar agora (" + e.message + "). Use WhatsApp ou copie os links."; }
 }
+async function updateGroupInfo(){
+  const g = loadGroup();
+  const body = { groupName: $$("#editGroupName").value.trim(), value: $$("#editValue").value.trim(),
+    revealDate: $$("#editRevealDate").value };
+  if (!body.groupName) return alert("O grupo precisa de um nome.");
+  if (g.remoteId){
+    try {
+      const d = await adminApi("/update", body);
+      Object.assign(g, body);
+      if (d.changed) g.audit.push({ at: now(), public: true, event: "O admin alterou dados do grupo (nome, valor ou data). O sorteio não mudou." });
+      saveGroup(g); alert(d.changed ? "Alteração salva e registrada para todo o grupo." : "Nada mudou.");
+      return renderOrganizer();
+    } catch (e) {
+      if (String(e.message).includes("404") || String(e.message).includes("rota"))
+        return alert("O servidor ainda está na versão antiga e não aceita edição registrada.");
+      return alert("Não consegui salvar: " + e.message);
+    }
+  }
+  Object.assign(g, body);
+  g.audit.push({ at: now(), public: true, event: "O admin alterou dados do grupo (nome, valor ou data). O sorteio não mudou." });
+  saveGroup(g); alert("Alteração salva neste aparelho e registrada."); renderOrganizer();
+}
 async function redraw(){
   const g = loadGroup();
   const pw = await askAdminPassword();
@@ -1658,7 +1703,8 @@ async function renderTransparency(groupId){
     if (!r.ok) throw new Error(d.error || r.status);
     app.innerHTML = `
     <section class="hero"><h2>🔎 ${esc(d.groupName)}</h2>
-    <p>Registro público do amigo secreto${d.organizer ? " organizado por " + esc(d.organizer) : ""}. Sorteado em ${fmtTs(d.drawnAt)} · versão ${d.version} · ${d.participants.length} participantes: ${d.participants.map(esc).join(", ")}.</p></section>
+    <p>Registro público do amigo secreto${d.organizer ? " organizado por " + esc(d.organizer) : ""}. Sorteado em ${fmtTs(d.drawnAt)} · versão ${d.version} · ${d.participants.length} participantes.</p></section>
+    ${summaryHtml(d)}
     ${transparencyHtml(d.audit, d.id)}
     <div class="card"><p class="muted">Aqui aparece toda ação do admin: reenvio de link, troca de e-mail e refazer o sorteio, com data e hora. Quem tirou quem nunca aparece.</p>
     <p><a href="${location.pathname}">Criar meu amigo secreto</a></p></div>`;
@@ -1692,8 +1738,9 @@ async function renderReveal(token){
   <div class="card revealStage" id="revealCard">
     <div class="sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <button class="gift" id="giftBtn" aria-label="Abrir presente">🎁</button>
-    <p class="muted" id="revealHint">Toque no presente quando estiver pronto…</p>
+    <p class="muted" id="revealHint">Toque no presente quando estiver pronto…<br><span class="small">Este link é só seu: não compartilhe, quem abrir vê quem você tirou.</span></p>
   </div>
+  ${summaryHtml(data.summary)}
   ${transparencyHtml(data.transparency || [], data.groupId || "")}`;
   $$("#giftBtn").onclick = () => suspenseReveal(data);
 }
