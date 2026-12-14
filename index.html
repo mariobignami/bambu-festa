@@ -1665,37 +1665,83 @@ async function redraw(){
 }
 
 /* ---------- Entrar como admin em outro aparelho ---------- */
-function renderAdminLogin(msg = ""){
+function normalizeGroupId(raw){
+  let id = String(raw || "").trim().replace(/[\u200B-\u200D\uFEFF]/g, "");
+  const fromUrl = id.match(/(?:transparencia|groups)\/([A-Za-z0-9_-]+)/);
+  if (fromUrl) id = fromUrl[1];
+  return id.replace(/^["'`]+|["'`]+$/g, "").replace(/\s+/g, "");
+}
+function groupIdCandidates(id){
+  const out = [], seen = new Set();
+  const add = v => { if (v && !seen.has(v) && out.length < 80){ seen.add(v); out.push(v); } };
+  add(id);
+  const swaps = { I:["l","1"], l:["I","1"], "1":["l","I"], O:["0"], "0":["O"] };
+  // Um erro comum de digitação por vez: caractere parecido ou caixa trocada.
+  for (let i = 0; i < id.length; i++){
+    for (const c of swaps[id[i]] || []) add(id.slice(0,i) + c + id.slice(i+1));
+    if (/[A-Za-z]/.test(id[i])){
+      const toggled = id[i] === id[i].toLowerCase() ? id[i].toUpperCase() : id[i].toLowerCase();
+      add(id.slice(0,i) + toggled + id.slice(i+1));
+    }
+  }
+  // E a troca repetida do mesmo caractere parecido no código inteiro.
+  for (const [from, tos] of Object.entries(swaps))
+    for (const to of tos) if (id.includes(from)) add(id.split(from).join(to));
+  return out;
+}
+function renderAdminLogin(msg = "", savedId = ""){
+  const local = loadGroup();
+  const idValue = savedId || (local && local.remoteId) || "";
   app.innerHTML = `
   <section class="hero"><h2>🔐 Painel do admin</h2>
   <p>Entre com o código do grupo e a senha que você criou no sorteio para reenviar links ou corrigir e-mails. O admin nunca vê quem tirou quem.</p></section>
   <div class="card">
-    <label>Código do grupo</label><input id="adminGroupId" placeholder="Ex.: a1b2c3d4e5f6g7h8" autocomplete="off">
+    <label>Código do grupo</label><input id="adminGroupId" value="${esc(idValue)}" placeholder="Cole o código do grupo" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <p class="small muted">O código diferencia maiúsculas de minúsculas. Se colar o link da transparência, eu extraio o código dele.</p>
     <label>Senha do admin</label><input id="adminLoginPw" type="password" autocomplete="current-password">
-    ${msg ? `<p class="err">${esc(msg)}</p>` : ""}
-    <button class="big green" onclick="doAdminLogin()">Entrar</button>
+    ${msg ? `<p class="err" role="alert">${esc(msg)}</p>` : ""}
+    <button class="big green" id="adminLoginBtn" onclick="doAdminLogin()">Entrar</button>
     <p class="small"><a href="${location.pathname}">Criar um novo amigo secreto</a></p>
   </div>`;
+  const pwInput = $$("#adminLoginPw"), idInput = $$("#adminGroupId");
+  const submitOnEnter = e => { if (e.key === "Enter") doAdminLogin(); };
+  pwInput.addEventListener("keydown", submitOnEnter);
+  idInput.addEventListener("keydown", submitOnEnter);
+  if (msg && idValue) pwInput.focus();
 }
 async function doAdminLogin(){
-  const id = $$("#adminGroupId").value.trim(), pw = $$("#adminLoginPw").value;
-  if (!id || !pw) return renderAdminLogin("Preencha o código do grupo e a senha.");
+  const id = normalizeGroupId($$("#adminGroupId").value), pw = $$("#adminLoginPw").value;
+  if (!id || !pw) return renderAdminLogin("Preencha o código do grupo e a senha.", id);
+  const btn = $$("#adminLoginBtn");
+  if (btn){ btn.disabled = true; btn.textContent = "Entrando…"; }
+  let lastError = "";
   try {
-    const r = await fetch(API_BASE + "/groups/" + encodeURIComponent(id) + "/admin-login",
-      { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ adminPassword: pw }) });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error === "senha_incorreta" ? "Senha incorreta." :
-      d.error === "grupo_nao_encontrado" ? "Grupo não encontrado. Confira o código." :
-      "O servidor ainda não aceita login de admin (versão antiga).");
-    adminPasswordSession = pw;
-    const g = { groupName:d.groupName, organizer:d.organizer, value:d.value, revealDate:d.revealDate,
-      participants:d.participants.map(p => ({name:p.name, email:p.email})), exclusions:[],
-      drawn:true, version:d.version, drawnAt:d.drawnAt, remoteId:d.id, organizerToken:"",
-      links:d.participants.map(p => p.link), sent:{}, opened:{}, audit:d.audit };
-    d.participants.forEach((p,i) => { if (p.sentAt) g.sent[i] = p.sentAt; if (p.openedAt) g.opened[i] = p.openedAt; });
-    saveGroup(g);
-    renderOrganizer();
-  } catch (e){ renderAdminLogin(e.message); }
+    for (const candidate of groupIdCandidates(id)){
+      let r;
+      try {
+        r = await fetch(API_BASE + "/groups/" + encodeURIComponent(candidate) + "/admin-login",
+          { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ adminPassword: pw }) });
+      } catch (e){
+        throw new Error("Não consegui falar com o servidor agora. Confira sua conexão e tente de novo.");
+      }
+      const d = await r.json().catch(() => ({}));
+      if (r.ok){
+        adminPasswordSession = pw;
+        const g = { groupName:d.groupName, organizer:d.organizer, value:d.value, revealDate:d.revealDate,
+          participants:d.participants.map(p => ({name:p.name, email:p.email})), exclusions:[],
+          drawn:true, version:d.version, drawnAt:d.drawnAt, remoteId:d.id, organizerToken:"",
+          links:d.participants.map(p => p.link), sent:{}, opened:{}, audit:d.audit };
+        d.participants.forEach((p,i) => { if (p.sentAt) g.sent[i] = p.sentAt; if (p.openedAt) g.opened[i] = p.openedAt; });
+        saveGroup(g);
+        renderOrganizer();
+        return;
+      }
+      if (d.error === "senha_incorreta") throw new Error("Senha incorreta para este grupo. Confira a senha do admin.");
+      if (d.error === "grupo_nao_encontrado"){ lastError = "Grupo não encontrado. Confira o código, inclusive maiúsculas, minúsculas e caracteres parecidos como l, I e 1."; continue; }
+      throw new Error("O servidor respondeu com erro ao tentar entrar. Tente de novo em instantes.");
+    }
+    throw new Error(lastError || "Grupo não encontrado. Confira o código.");
+  } catch (e){ renderAdminLogin(e.message, id); }
 }
 
 /* ---------- Transparência pública ---------- */
