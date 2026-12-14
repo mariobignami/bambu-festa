@@ -1134,234 +1134,603 @@ renderHome();
 const AS_CSS="\n:host{color-scheme:light dark;--bg:#fdf6ec;--surface:#fff;--surface2:#fdeeda;--ink:#2b1608;--muted:#7a5c48;--line:#f0dcc4;--accent:#c2255c;--accent2:#145c2e;--gold:#e8a013;--err:#c0392b;--ok:#1e7d46;--shadow:0 8px 30px rgb(90 40 0/.12)}\n@media(prefers-color-scheme:dark){:host{--bg:#171008;--surface:#241809;--surface2:#2f2010;--ink:#fdf1e0;--muted:#c9a888;--line:#453019;--accent:#ff6b9d;--accent2:#7ee2a8;--shadow:0 8px 30px rgb(0 0 0/.45)}}\n*{box-sizing:border-box}main{margin:0;font-family:system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}\na{color:var(--accent)}header{display:flex;align-items:center;gap:12px;padding:14px 18px;max-width:980px;margin:0 auto}\n.logo{width:44px;height:44px;border-radius:12px;background:var(--accent2);display:grid;place-items:center;font-size:24px}\nheader h1{font-size:1.25rem;margin:0}header p{margin:0;color:var(--muted);font-size:.9rem}\n.badge{margin-left:auto;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 14px;text-decoration:none;font-weight:600;font-size:.85rem}\nmain{max-width:980px;margin:0 auto;padding:8px 18px 40px}\n.hero{text-align:center;padding:26px 10px 8px}.hero h2{font-size:clamp(1.7rem,5vw,2.6rem);margin:0 0 8px}\n.hero p{color:var(--muted);max-width:640px;margin:0 auto}\n.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:var(--shadow);margin:18px 0}\nlabel{display:block;font-weight:600;margin:14px 0 6px;font-size:.95rem}\ninput,select{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:1rem}\n.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:640px){.grid2{grid-template-columns:1fr}}\n.part{display:grid;grid-template-columns:1fr 1.2fr auto;gap:10px;margin:10px 0}@media(max-width:640px){.part{grid-template-columns:1fr auto}.part input[type=email]{grid-column:1/-1}}\nbutton{cursor:pointer;border:0;border-radius:12px;padding:12px 20px;font-size:1rem;font-weight:700;background:var(--accent);color:#fff}\nbutton.sec{background:var(--surface2);color:var(--ink);border:1px solid var(--line)}\nbutton.green{background:var(--accent2);color:#fff}button:disabled{opacity:.5;cursor:default}\n.big{width:100%;padding:16px;font-size:1.15rem;margin-top:20px}\n.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.muted{color:var(--muted)}.err{color:var(--err);font-weight:600}.ok{color:var(--ok);font-weight:600}\ntable{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}\n.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:700;background:var(--surface2)}\n.pill.ok{background:#d9f2e3;color:#145c2e}.pill.wait{background:#fdeeda;color:#8a5a00}\n.small{font-size:.85rem}.actions button{padding:7px 12px;font-size:.85rem;margin:2px}\n#drawStage{text-align:center;padding:30px 10px;display:none}\n#drawName{font-size:clamp(2rem,8vw,3.4rem);font-weight:800;min-height:1.3em}\n.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}\n.confetti i{position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;animation:fall linear forwards}\n@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}\n.gift{font-size:110px;cursor:pointer;display:inline-block;animation:bob 1.6s ease-in-out infinite;background:none;border:0}\n@keyframes bob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-14px) rotate(3deg)}}\n.revealName{font-size:clamp(2.2rem,9vw,4rem);font-weight:900;color:var(--accent);margin:10px 0;animation:pop .6s ease}\n@keyframes pop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}\nfooter{max-width:980px;margin:0 auto;padding:20px 18px 44px;color:var(--muted);font-size:.9rem}\nfooter nav{display:flex;flex-wrap:wrap;gap:8px 16px;margin:10px 0}\n.audit{font-size:.88rem}.audit li{margin:4px 0}\n.lang{margin-left:8px}.lang button{padding:5px 10px;font-size:.82rem}\n";
 
 "use strict";
-/* Backend (Cloudflare Worker) quando publicado: ex. "https://bambu-amigo-secreto-api.marioaugusto23.workers.dev"
-   Vazio = modo local: sorteio no navegador, links secretos cifrados, envio por WhatsApp/e-mail do organizador. */
-const API_BASE = "";
+/* Backend Cloudflare Worker + KV. Se ele não responder, cai para modo local
+   com links cifrados, sem perder o sorteio. */
+const API_BASE = "https://bambu-amigo-secreto-api.marioaugusto23.workers.dev";
+const $$ = s => (typeof AS_ROOT !== "undefined" && AS_ROOT ? AS_ROOT.querySelector(s) : document.querySelector(s));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const ub64 = s => Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")), c => c.charCodeAt(0));
+const fmtDate = d => d ? new Date(d + "T12:00:00").toLocaleDateString("pt-BR") : "";
+const now = () => new Date().toISOString();
+const fmtTs = t => new Date(t).toLocaleString("pt-BR");
+const validEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e || "").trim());
+const maskEmail = e => { const [u,d] = String(e||"").split("@"); if(!u||!d) return "***";
+  return (u.length<=2 ? u[0]+"***" : u[0]+"***"+u[u.length-1]) + "@" + d; };
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+async function sha256hex(s){
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2,"0")).join("");
+}
 
-const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
-const ub64=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
-const fmtDate=d=>d?new Date(d+"T12:00:00").toLocaleDateString("pt-BR"):"";
-const now=()=>new Date().toISOString();
-const fmtTs=t=>new Date(t).toLocaleString("pt-BR");
-
-/* ---------- Sorteio: derangement com exclusões (backtracking embaralhado) ---------- */
+/* ---------- Sorteio: ciclo fechado garantido ---------- */
 function drawAssignments(names, exclusions){
-  const n=names.length, banned=names.map(()=>new Set());
-  exclusions.forEach(([a,b])=>{ if(banned[a]) banned[a].add(b); });
-  const order=[...Array(n).keys()];
-  for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
-  const taken=new Array(n).fill(false), result=new Array(n).fill(-1);
+  const n = names.length, banned = names.map(() => new Set());
+  exclusions.forEach(([a,b]) => { if (banned[a]) banned[a].add(b); });
+  const order = [...Array(n).keys()];
+  for (let i = n-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [order[i],order[j]] = [order[j],order[i]]; }
+  const taken = new Array(n).fill(false), result = new Array(n).fill(-1);
   function bt(k){
-    if(k===n) return true;
-    const giver=order[k];
-    const cands=[...Array(n).keys()].filter(r=>r!==giver&&!taken[r]&&!banned[giver].has(r));
-    for(let i=cands.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[cands[i],cands[j]]=[cands[j],cands[i]];}
-    for(const r of cands){ taken[r]=true; result[giver]=r; if(bt(k+1)) return true; taken[r]=false; result[giver]=-1; }
+    if (k === n) return true;
+    const giver = order[k];
+    const cands = [...Array(n).keys()].filter(r => r !== giver && !taken[r] && !banned[giver].has(r));
+    for (let i = cands.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [cands[i],cands[j]] = [cands[j],cands[i]]; }
+    for (const r of cands){ taken[r] = true; result[giver] = r; if (bt(k+1)) return true; taken[r] = false; result[giver] = -1; }
     return false;
   }
-  return bt(0)?result:null;
+  if (!bt(0)) return null;
+  const ok = new Set(result).size === n && result.every((r,i) => r !== i && !banned[i].has(r));
+  return ok ? result : null;
 }
+
 /* ---------- Link secreto cifrado (modo local) ---------- */
 async function makeSecretLink(payload){
-  const key=await crypto.subtle.generateKey({name:"AES-GCM",length:256},true,["encrypt","decrypt"]);
-  const iv=crypto.getRandomValues(new Uint8Array(12));
-  const data=new TextEncoder().encode(JSON.stringify(payload));
-  const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,data);
-  const raw=await crypto.subtle.exportKey("raw",key);
-  const packed=new Uint8Array(iv.length+ct.byteLength); packed.set(iv); packed.set(new Uint8Array(ct),iv.length);
-  return location.origin+"/festa/amigo-secreto/#"+"/revelar/"+b64u(packed)+"."+b64u(raw);
+  const key = await crypto.subtle.generateKey({name:"AES-GCM",length:256}, true, ["encrypt","decrypt"]);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name:"AES-GCM",iv}, key, new TextEncoder().encode(JSON.stringify(payload)));
+  const raw = await crypto.subtle.exportKey("raw", key);
+  const packed = new Uint8Array(iv.length + ct.byteLength); packed.set(iv); packed.set(new Uint8Array(ct), iv.length);
+  return location.origin + "/festa/amigo-secreto/#/revelar/" + b64u(packed) + "." + b64u(raw);
 }
 async function openSecretLink(token){
-  const [packedB64,keyB64]=token.split(".");
-  const packed=ub64(packedB64), iv=packed.slice(0,12), ct=packed.slice(12);
-  const key=await crypto.subtle.importKey("raw",ub64(keyB64),{name:"AES-GCM"},false,["decrypt"]);
-  const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv},key,ct);
+  const [packedB64, keyB64] = token.split(".");
+  const packed = ub64(packedB64), iv = packed.slice(0,12), ct = packed.slice(12);
+  const key = await crypto.subtle.importKey("raw", ub64(keyB64), {name:"AES-GCM"}, false, ["decrypt"]);
+  const pt = await crypto.subtle.decrypt({name:"AES-GCM",iv}, key, ct);
   return JSON.parse(new TextDecoder().decode(pt));
 }
-function confetti(){
-  const box=document.createElement("div");box.className="confetti";
-  const colors=["#c2255c","#145c2e","#e8a013","#ff8fab","#7ee2a8","#ffd166"];
-  for(let i=0;i<90;i++){const p=document.createElement("i");p.style.left=Math.random()*100+"vw";p.style.background=colors[i%colors.length];p.style.animationDuration=(2.2+Math.random()*2)+"s";p.style.animationDelay=(Math.random()*.7)+"s";box.appendChild(p);}
-  document.body.appendChild(box); setTimeout(()=>box.remove(),5200);
+function confetti(big){
+  if (reducedMotion()) return;
+  const box = document.createElement("div"); box.className = "confetti";
+  const colors = ["#c2255c","#145c2e","#e8a013","#ff8fab","#7ee2a8","#ffd166"];
+  const total = big ? 160 : 90;
+  for (let i = 0; i < total; i++){
+    const p = document.createElement("i");
+    p.style.left = Math.random()*100 + "vw";
+    p.style.background = colors[i % colors.length];
+    p.style.animationDuration = (2.2 + Math.random()*2) + "s";
+    p.style.animationDelay = (Math.random()*.8) + "s";
+    if (big && i % 3 === 0){ p.style.width = "12px"; p.style.height = "12px"; p.style.borderRadius = "50%"; }
+    box.appendChild(p);
+  }
+  document.body.appendChild(box); setTimeout(() => box.remove(), 5600);
 }
-/* ---------- Estado local do organizador ---------- */
-const LS="bambu-amigo-secreto-grupo";
-const loadGroup=()=>{try{return JSON.parse(localStorage.getItem(LS))}catch{return null}};
-const saveGroup=g=>localStorage.setItem(LS,JSON.stringify(g));
-let participants=[{name:"",email:""},{name:"",email:""},{name:"",email:""},{name:"",email:""}];
-let exclusions=[];
-function renderCreate(msg=""){
-  const g=loadGroup();
-  app.innerHTML=`
+
+/* ---------- Estado ---------- */
+const LS = "bambu-amigo-secreto-grupo";
+const loadGroup = () => { try { return JSON.parse(localStorage.getItem(LS)); } catch { return null; } };
+const saveGroup = g => localStorage.setItem(LS, JSON.stringify(g));
+let participants = [{name:"",email:""},{name:"",email:""},{name:"",email:""},{name:"",email:""}];
+let exclusions = [];
+let adminPasswordSession = "";
+
+function transparencyHtml(audit, groupId){
+  const items = (audit || []).map(a => `<li>${fmtTs(a.at)} — ${esc(a.event)}</li>`).join("");
+  return `<div class="card transparency">
+    <h3>🔎 Transparência do grupo</h3>
+    <p class="muted small">Todo mundo do grupo vê este registro. Se o admin reenviar um link, trocar um e-mail ou refazer o sorteio, aparece aqui com data e hora. Quem tirou quem continua secreto.</p>
+    <ul class="audit">${items || "<li>Nenhuma ação registrada ainda.</li>"}</ul>
+    ${groupId ? `<p class="small">Página pública deste registro: <a href="${location.origin}/festa/amigo-secreto/#/transparencia/${esc(groupId)}">${location.origin}/festa/amigo-secreto/#/transparencia/${esc(groupId)}</a></p>` : ""}
+  </div>`;
+}
+
+/* ---------- Criar grupo ---------- */
+function renderCreate(msg = ""){
+  const g = loadGroup();
+  app.innerHTML = `
   <section class="hero"><h2>🎄 Amigo secreto sem dor de cabeça</h2>
-  <p>Crie o grupo, sorteie uma vez e pronto: o resultado fica <strong>travado e rastreável</strong>. Cada pessoa recebe um link secreto e só descobre quem ela tirou. A roda não se desfaz sozinha.</p></section>
-  ${g&&g.drawn?`<div class="card"><strong>Você já tem um grupo sorteado:</strong> ${esc(g.groupName)} (${g.participants.length} pessoas, sorteado em ${fmtTs(g.drawnAt)}).
-  <div class="row" style="margin-top:12px"><button onclick="renderOrganizer()">Abrir painel do organizador</button>
-  <button class="sec" onclick="if(confirm('Apagar o grupo salvo neste aparelho?')){localStorage.removeItem(LS);renderCreate()}">Apagar e começar outro</button></div></div>`:""}
+  <p>Crie o grupo, cole a lista de e-mails, sorteie uma vez e pronto: o resultado fica <strong>travado no banco de dados</strong>, o ciclo nunca quebra e cada pessoa recebe um link secreto. A roda não se desfaz sozinha.</p></section>
+  ${g && g.drawn ? `<div class="card"><strong>Você já tem um grupo sorteado:</strong> ${esc(g.groupName)} (${g.participants.length} pessoas, sorteado em ${fmtTs(g.drawnAt)}).
+  <div class="row" style="margin-top:12px"><button onclick="renderOrganizer()">Abrir painel do admin</button>
+  <button class="sec" onclick="if(confirm('Apagar o grupo salvo neste aparelho? O grupo no servidor continua existindo.')){localStorage.removeItem(LS);renderCreate()}">Apagar deste aparelho</button></div></div>` : ""}
   <div class="card">
     <div class="grid2">
-      <div><label>Nome do grupo</label><input id="groupName" placeholder="Ex.: Família Silva 2026" value="${esc(g?.groupName||"")}"></div>
-      <div><label>Seu nome (organizador)</label><input id="organizer" placeholder="Ex.: Mario" value="${esc(g?.organizer||"")}"></div>
-      <div><label>Valor sugerido (opcional)</label><input id="value" placeholder="Ex.: até R$ 100" value="${esc(g?.value||"")}"></div>
-      <div><label>Data da revelação (opcional)</label><input id="revealDate" type="date" value="${esc(g?.revealDate||"")}"></div>
+      <div><label>Nome do grupo</label><input id="groupName" placeholder="Ex.: Família Silva 2026" value="${esc(g?.groupName || "")}"></div>
+      <div><label>Seu nome (admin)</label><input id="organizer" placeholder="Ex.: Mario" value="${esc(g?.organizer || "")}"></div>
+      <div><label>Seu e-mail (admin)</label><input id="organizerEmail" type="email" inputmode="email" placeholder="Para travar troca de e-mail para você" value="${esc(g?.organizerEmail || "")}"></div>
+      <div><label>Valor sugerido (opcional)</label><input id="value" placeholder="Ex.: até R$ 100" value="${esc(g?.value || "")}"></div>
+      <div><label>Data da revelação (opcional)</label><input id="revealDate" type="date" value="${esc(g?.revealDate || "")}"></div>
+      <div><label>Senha do admin</label><input id="adminPw" type="password" autocomplete="new-password" placeholder="Para gerenciar depois"></div>
+      <div><label>Repita a senha do admin</label><input id="adminPw2" type="password" autocomplete="new-password" placeholder="Mesma senha"></div>
     </div>
-    <label>Participantes (nome e e-mail)</label>
+    <p class="muted small">A senha do admin serve para reenviar o link de alguém ou corrigir um e-mail errado sem refazer o sorteio. Ela fica guardada só como código embaralhado no servidor, e o admin nunca vê quem tirou quem.</p>
+
+    <label>Colar lista de e-mails de uma vez</label>
+    <textarea id="bulkList" rows="6" placeholder="Um por linha, do jeito que você tiver:&#10;Maria Silva, maria@email.com&#10;João <joao@email.com>&#10;ana@email.com"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="sec" type="button" onclick="importBulk()">📋 Adicionar lista</button>
+      <span id="bulkStatus" class="muted small"></span>
+    </div>
+
+    <label>Participantes <span id="partsCount" class="pill"></span></label>
     <div id="parts"></div>
-    <button class="sec" onclick="participants.push({name:'',email:''});renderParts()">+ Adicionar pessoa</button>
+    <button class="sec" type="button" onclick="addPerson()">+ Adicionar pessoa</button>
+
     <label>Quem não pode tirar quem (opcional)</label>
     <div id="excls"></div>
-    <button class="sec" onclick="addExclusion()">+ Adicionar exclusão</button>
-    ${msg?`<p class="err">${esc(msg)}</p>`:""}
+    <button class="sec" type="button" onclick="addExclusion()">+ Adicionar exclusão</button>
+    ${msg ? `<p class="err">${esc(msg)}</p>` : ""}
     <button class="big green" onclick="startDraw()">🎲 Sortear agora</button>
-    <p class="muted small">Ninguém tira a si mesmo. Depois de sorteado, o resultado fica travado: refazer exige uma ação explícita sua e fica registrado no histórico do grupo.</p>
+    <p class="muted small">Ninguém tira a si mesmo, todo mundo tira exatamente uma pessoa e é tirado exatamente uma vez. Depois de sorteado, o resultado fica travado: refazer exige a senha do admin, fica registrado para todo o grupo e invalida os links antigos.</p>
+    <p class="small"><a href="#/admin" onclick="setTimeout(renderAdminLogin,0)">Já tenho um grupo: entrar como admin</a></p>
   </div>
   <div class="card" id="drawStage"><p class="muted">Sorteando…</p><div id="drawName">🎁</div></div>`;
   renderParts(); renderExclusions();
 }
+function filledCount(){ return participants.filter(p => p.name.trim() || p.email.trim()).length; }
 function renderParts(){
-  $("#parts").innerHTML=participants.map((p,i)=>`
+  const el = $$("#parts"); if (!el) return;
+  el.innerHTML = participants.map((p,i) => `
    <div class="part">
-     <input placeholder="Nome" value="${esc(p.name)}" oninput="participants[${i}].name=this.value;renderExclusions()">
-     <input type="email" placeholder="e-mail" value="${esc(p.email)}" oninput="participants[${i}].email=this.value">
-     <button class="sec" title="Remover" onclick="participants.splice(${i},1);renderParts();renderExclusions()">✕</button>
+     <input placeholder="Nome" value="${esc(p.name)}" oninput="participants[${i}].name=this.value;renderExclusions();updateCount()">
+     <input type="email" inputmode="email" placeholder="e-mail" value="${esc(p.email)}" oninput="participants[${i}].email=this.value;updateCount()">
+     <button class="sec" type="button" title="Remover" onclick="participants.splice(${i},1);if(!participants.length)participants.push({name:'',email:''});renderParts();renderExclusions()">✕</button>
    </div>`).join("");
+  updateCount();
+}
+function updateCount(){
+  const el = $$("#partsCount"); if (el) el.textContent = filledCount() + " pessoa(s)";
+}
+function addPerson(){
+  participants.push({name:"",email:""});
+  renderParts(); renderExclusions();
+  const inputs = $$("#parts").querySelectorAll("input");
+  if (inputs.length) inputs[inputs.length - 2].focus();
+}
+function nameFromEmail(email){
+  const base = email.split("@")[0].replace(/[._-]+/g, " ").replace(/\d+$/,"").trim();
+  return base ? base.split(" ").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : email;
+}
+function parseBulk(text){
+  const out = [], invalid = [];
+  for (const rawLine of String(text || "").split(/\r?\n/)){
+    const line = rawLine.trim(); if (!line) continue;
+    // Uma linha pode trazer vários e-mails separados por ; ou vírgula sem nome
+    const chunks = line.includes("<") || !line.includes(";") ? [line] : line.split(";");
+    for (const chunkRaw of chunks){
+      const chunk = chunkRaw.trim(); if (!chunk) continue;
+      let name = "", email = "";
+      const angle = chunk.match(/^(.*?)<\s*([^\s<>]+@[^\s<>]+)\s*>$/);
+      const plain = chunk.match(/^([^\s,;<>]+@[^\s,;<>]+)$/);
+      const comma = chunk.match(/^(.+?)[,;]\s*([^\s,;<>]+@[^\s,;<>]+)$/);
+      const space = chunk.match(/^(.+?)\s+([^\s<>]+@[^\s<>]+)$/);
+      if (angle){ name = angle[1].trim().replace(/^"|"$/g,""); email = angle[2].trim(); }
+      else if (plain){ email = plain[1].trim(); }
+      else if (comma){ name = comma[1].trim(); email = comma[2].trim(); }
+      else if (space){ name = space[1].trim(); email = space[2].trim(); }
+      else { invalid.push(chunk); continue; }
+      if (!validEmail(email)){ invalid.push(chunk); continue; }
+      out.push({ name: name || nameFromEmail(email), email: email.toLowerCase() });
+    }
+  }
+  return { out, invalid };
+}
+function importBulk(){
+  const ta = $$("#bulkList"), status = $$("#bulkStatus");
+  const { out, invalid } = parseBulk(ta.value);
+  const existingEmails = new Set(participants.map(p => p.email.trim().toLowerCase()).filter(Boolean));
+  const existingNames = new Set(participants.map(p => p.name.trim().toLowerCase()).filter(Boolean));
+  let added = 0, dup = 0;
+  for (const person of out){
+    if (existingEmails.has(person.email) || existingNames.has(person.name.toLowerCase())){ dup++; continue; }
+    const emptyIdx = participants.findIndex(p => !p.name.trim() && !p.email.trim());
+    if (emptyIdx >= 0) participants[emptyIdx] = person; else participants.push(person);
+    existingEmails.add(person.email); existingNames.add(person.name.toLowerCase());
+    added++;
+  }
+  renderParts(); renderExclusions();
+  const notes = [];
+  notes.push(added + " pessoa(s) adicionada(s).");
+  if (dup) notes.push(dup + " duplicada(s) ignorada(s).");
+  if (invalid.length) notes.push(invalid.length + " linha(s) inválida(s): " + invalid.slice(0,3).join(" · "));
+  status.textContent = notes.join(" ");
+  if (added) ta.value = "";
 }
 function addExclusion(){ exclusions.push([0,1]); renderExclusions(); }
 function renderExclusions(){
-  const el=$("#excls"); if(!el) return;
-  const opts=sel=>participants.map((p,i)=>`<option value="${i}" ${i===sel?"selected":""}>${esc(p.name||("Pessoa "+(i+1)))}</option>`).join("");
-  el.innerHTML=exclusions.map((e,i)=>`
+  const el = $$("#excls"); if (!el) return;
+  const opts = sel => participants.map((p,i) => `<option value="${i}" ${i===sel?"selected":""}>${esc(p.name || ("Pessoa " + (i+1)))}</option>`).join("");
+  el.innerHTML = exclusions.map((e,i) => `
    <div class="row" style="margin:8px 0">
-     <select style="flex:1" onchange="exclusions[${i}][0]=+this.value">${opts(e[0])}</select>
+     <select style="flex:1;min-width:120px" onchange="exclusions[${i}][0]=+this.value">${opts(e[0])}</select>
      <span>não pode tirar</span>
-     <select style="flex:1" onchange="exclusions[${i}][1]=+this.value">${opts(e[1])}</select>
-     <button class="sec" onclick="exclusions.splice(${i},1);renderExclusions()">✕</button>
-   </div>`).join("")||'<p class="muted small">Nenhuma exclusão. Casais, por exemplo, podem se excluir aqui.</p>';
-}
-async function startDraw(){
-  const groupName=$("#groupName").value.trim(), organizer=$("#organizer").value.trim();
-  const value=$("#value").value.trim(), revealDate=$("#revealDate").value;
-  const parts=participants.map(p=>({name:p.name.trim(),email:p.email.trim()})).filter(p=>p.name);
-  if(!groupName) return renderCreate("Dê um nome ao grupo.");
-  if(parts.length<3) return renderCreate("Amigo secreto precisa de pelo menos 3 pessoas.");
-  const names=parts.map(p=>p.name);
-  if(new Set(names.map(n=>n.toLowerCase())).size!==names.length) return renderCreate("Tem nome repetido. Diferencie com sobrenome ou apelido.");
-  const excl=exclusions.filter(([a,b])=>a!==b&&parts[a]&&parts[b]);
-  const result=drawAssignments(names,excl);
-  if(!result) return renderCreate("Com essas exclusões o sorteio é impossível. Tire alguma exclusão e tente de novo.");
-  // Animação do sorteio
-  const stage=$("#drawStage"); stage.style.display="block"; stage.scrollIntoView({behavior:"smooth"});
-  const dn=$("#drawName"); let ticks=0;
-  await new Promise(res=>{const iv=setInterval(()=>{dn.textContent=names[Math.floor(Math.random()*names.length)];if(++ticks>26){clearInterval(iv);res();}},90);});
-  dn.textContent="🎉 Sorteado!"; confetti();
-  const version=1, drawnAt=now();
-  const links=[];
-  for(let i=0;i<parts.length;i++){
-    links.push(await makeSecretLink({v:version,group:groupName,giver:parts[i].name,receiver:names[result[i]],value,revealDate,organizer,drawnAt}));
-  }
-  const g={groupName,organizer,value,revealDate,participants:parts,exclusions:excl,drawn:true,version,drawnAt,
-    links,sent:{},audit:[{at:drawnAt,event:`Sorteio realizado (versão ${version}) com ${parts.length} participantes. Resultado travado.`}]};
-  saveGroup(g);
-  setTimeout(renderOrganizer,900);
-}
-function renderOrganizer(){
-  const g=loadGroup(); if(!g||!g.drawn) return renderCreate();
-  const rows=g.participants.map((p,i)=>{
-    const link=g.links[i];
-    const msg=`Oi, ${p.name}! 🎁 Você entrou no amigo secreto "${g.groupName}"${g.value?` (valor sugerido: ${g.value})`:""}${g.revealDate?`, revelação em ${fmtDate(g.revealDate)}`:""}. Clique para descobrir quem você tirou: ${link}`;
-    return `<tr><td><strong>${esc(p.name)}</strong><br><span class="muted small">${esc(p.email||"sem e-mail")}</span></td>
-    <td>${g.sent[i]?`<span class="pill ok">enviado ${fmtTs(g.sent[i])}</span>`:'<span class="pill wait">não enviado</span>'}
-    ${g.opened&&g.opened[i]?`<br><span class="pill ok">link aberto ${fmtTs(g.opened[i])}</span>`:""}</td>
-    <td class="actions">
-      <button class="sec" onclick="copyLink(${i})">Copiar link</button>
-      <button class="sec" data-msg="${esc(msg)}" onclick="sendWhats(this,${i})">WhatsApp</button>
-      ${p.email?`<button class="sec" data-msg="${esc(msg)}" onclick="sendMail(this,${i},'${esc(p.email)}')">E-mail</button>`:""}
-    </td></tr>`;
-  }).join("");
-  app.innerHTML=`
-  <section class="hero"><h2>🎁 ${esc(g.groupName)}</h2>
-  <p>Sorteado em ${fmtTs(g.drawnAt)} · versão ${g.version} · resultado <strong>travado</strong>${g.value?` · valor sugerido: ${esc(g.value)}`:""}${g.revealDate?` · revelação: ${fmtDate(g.revealDate)}`:""}</p></section>
-  <div class="card">
-    <h3>Enviar o link secreto de cada pessoa</h3>
-    <p class="muted">Você, organizador, <strong>não vê quem tirou quem</strong>. Só vê quem já recebeu${API_BASE?" e quem já abriu o link":""}. ${API_BASE?"":"Envie pelo WhatsApp ou pelo seu e-mail com um clique, ou copie o link."}</p>
-    ${API_BASE?`<button class="green" onclick="sendAllEmails()">📧 Enviar e-mail para todos</button> <span id="mailStatus" class="muted"></span>`:""}
-    <table><thead><tr><th>Participante</th><th>Status</th><th>Enviar</th></tr></thead><tbody>${rows}</tbody></table>
-  </div>
-  <div class="card">
-    <h3>Histórico do grupo (rastreável)</h3>
-    <ul class="audit">${g.audit.map(a=>`<li>${fmtTs(a.at)} — ${esc(a.event)}</li>`).join("")}</ul>
-    <div class="row">
-      <button class="sec" onclick="redraw()">Refazer sorteio (registrado)</button>
-      <button class="sec" onclick="renderCreate()">Voltar</button>
-    </div>
-    <p class="muted small">Refazer gera links novos, invalida os antigos e fica registrado aqui com data e hora. Nunca acontece sozinho.</p>
-  </div>`;
-}
-function copyLink(i){const g=loadGroup();navigator.clipboard.writeText(g.links[i]).then(()=>alert("Link de "+g.participants[i].name+" copiado."));}
-function markSent(i){const g=loadGroup();g.sent[i]=now();g.audit.push({at:now(),event:"Link enviado para "+g.participants[i].name+"."});saveGroup(g);}
-function sendWhats(btn,i){markSent(i);window.open("https://wa.me/?text="+encodeURIComponent(btn.dataset.msg),"_blank");setTimeout(renderOrganizer,600);}
-function sendMail(btn,i,email){markSent(i);const g=loadGroup();location.href="mailto:"+encodeURIComponent(email)+"?subject="+encodeURIComponent("🎁 Amigo secreto "+g.groupName+": veja quem você tirou")+"&body="+encodeURIComponent(btn.dataset.msg);setTimeout(renderOrganizer,600);}
-async function sendAllEmails(){
-  const g=loadGroup(); $("#mailStatus").textContent="Enviando…";
-  try{
-    const r=await fetch(API_BASE+"/groups/"+g.remoteId+"/send-emails",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+g.organizerToken}});
-    const d=await r.json(); if(!r.ok) throw new Error(d.error||r.status);
-    $("#mailStatus").textContent="E-mails enviados: "+d.sent+" de "+g.participants.length+".";
-  }catch(e){ $("#mailStatus").textContent="Não consegui enviar agora ("+e.message+"). Use WhatsApp ou copie os links."; }
-}
-async function redraw(){
-  const g=loadGroup();
-  if(!confirm("Refazer o sorteio de verdade? Os links antigos param de valer e isso fica registrado no histórico.")) return;
-  const names=g.participants.map(p=>p.name);
-  const result=drawAssignments(names,g.exclusions);
-  if(!result) return alert("Com essas exclusões o sorteio é impossível.");
-  g.version++; g.drawnAt=now(); g.sent={}; g.opened={};
-  g.links=[];
-  for(let i=0;i<g.participants.length;i++){
-    g.links.push(await makeSecretLink({v:g.version,group:g.groupName,giver:g.participants[i].name,receiver:names[result[i]],value:g.value,revealDate:g.revealDate,organizer:g.organizer,drawnAt:g.drawnAt}));
-  }
-  g.audit.push({at:now(),event:`Sorteio refeito explicitamente pelo organizador (versão ${g.version}). Links anteriores invalidados.`});
-  saveGroup(g); confetti(); renderOrganizer();
-}
-/* ---------- Revelação ---------- */
-async function renderReveal(token){
-  let data=null;
-  try{ data=await openSecretLink(token); }catch(e){}
-  if(!data && API_BASE){
-    try{ const r=await fetch(API_BASE+"/reveal/"+encodeURIComponent(token)); if(r.ok) data=await r.json(); }catch(e){}
-  }
-  if(!data){
-    app.innerHTML=`<div class="card" style="text-align:center"><div style="font-size:64px">🔒</div>
-    <h2>Este link não vale mais</h2><p class="muted">Ele pode ter sido substituído por um sorteio novo. Peça o link atual para o organizador.</p>
-    <p><a href="${location.pathname}">Criar meu amigo secreto</a></p></div>`; return;
-  }
-  app.innerHTML=`
-  <section class="hero"><h2>🎄 ${esc(data.group)}</h2>
-  <p>Oi, <strong>${esc(data.giver)}</strong>! ${data.organizer?esc(data.organizer)+" organizou este amigo secreto.":""} Toque no presente para descobrir quem você tirou.</p></section>
-  <div class="card" style="text-align:center;padding:44px 22px" id="revealCard">
-    <button class="gift" id="giftBtn" aria-label="Abrir presente">🎁</button>
-    <p class="muted">Toque para revelar</p>
-  </div>`;
-  $("#giftBtn").onclick=()=>{
-    confetti();
-    $("#revealCard").innerHTML=`
-      <p class="muted">Você tirou…</p>
-      <div class="revealName">${esc(data.receiver)}</div>
-      ${data.value?`<p>Valor sugerido: <strong>${esc(data.value)}</strong></p>`:""}
-      ${data.revealDate?`<p>Revelação: <strong>${fmtDate(data.revealDate)}</strong></p>`:""}
-      <p class="muted small">Guarde segredo! 🤫 Só você viu este nome.</p>`;
-  };
-}
-/* ---------- Roteamento ---------- */
-function routeAmigo(){
-  const h=location.hash;
-  if(h.startsWith("#/revelar/")) return renderReveal(h.slice(10));
-  const t=new URLSearchParams(location.search).get("t");
-  if(t) return renderReveal(t);
-  renderCreate();
+     <select style="flex:1;min-width:120px" onchange="exclusions[${i}][1]=+this.value">${opts(e[1])}</select>
+     <button class="sec" type="button" onclick="exclusions.splice(${i},1);renderExclusions()">✕</button>
+   </div>`).join("") || '<p class="muted small">Nenhuma exclusão. Casais, por exemplo, podem se excluir aqui.</p>';
 }
 
+async function startDraw(){
+  const groupName = $$("#groupName").value.trim(), organizer = $$("#organizer").value.trim();
+  const organizerEmail = $$("#organizerEmail").value.trim().toLowerCase();
+  const value = $$("#value").value.trim(), revealDate = $$("#revealDate").value;
+  const pw = $$("#adminPw").value, pw2 = $$("#adminPw2").value;
+  // Se a pessoa colou a lista e esqueceu de clicar em adicionar, importa agora.
+  if ($$("#bulkList").value.trim()) importBulk();
+  const parts = participants.map(p => ({name:p.name.trim(), email:p.email.trim().toLowerCase()}))
+    .filter(p => p.name || p.email)
+    .map(p => ({ name: p.name || nameFromEmail(p.email), email: p.email }));
+  if (!groupName) return renderCreate("Dê um nome ao grupo.");
+  if (parts.length < 3) return renderCreate("Amigo secreto precisa de pelo menos 3 pessoas. Cole a lista de e-mails ou adicione uma por uma.");
+  const badEmail = parts.find(p => p.email && !validEmail(p.email));
+  if (badEmail) return renderCreate("E-mail inválido: " + badEmail.email);
+  const emails = parts.map(p => p.email).filter(Boolean);
+  if (new Set(emails).size !== emails.length) return renderCreate("Tem e-mail repetido na lista.");
+  const names = parts.map(p => p.name);
+  if (new Set(names.map(n => n.toLowerCase())).size !== names.length) return renderCreate("Tem nome repetido. Diferencie com sobrenome ou apelido.");
+  if (!pw || pw.length < 4) return renderCreate("Crie uma senha do admin com pelo menos 4 caracteres. É ela que permite corrigir e-mail depois sem refazer o sorteio.");
+  if (pw !== pw2) return renderCreate("As senhas do admin não batem.");
+  // Exclusões apontam para a lista da tela; remapeia para a lista filtrada.
+  const indexMap = new Map();
+  participants.forEach((p,i) => {
+    const key = (p.name.trim() || nameFromEmail(p.email.trim().toLowerCase())).toLowerCase();
+    const idx = parts.findIndex(q => q.name.toLowerCase() === key);
+    if (idx >= 0) indexMap.set(i, idx);
+  });
+  const excl = exclusions.map(([a,b]) => [indexMap.get(a), indexMap.get(b)])
+    .filter(([a,b]) => a !== undefined && b !== undefined && a !== b);
+  if (!drawAssignments(names, excl)) return renderCreate("Com essas exclusões o sorteio é impossível. Tire alguma exclusão e tente de novo.");
+
+  const stage = $$("#drawStage"); stage.style.display = "block"; stage.scrollIntoView({behavior: reducedMotion() ? "auto" : "smooth"});
+  const dn = $$("#drawName"); let ticks = 0;
+  if (!reducedMotion()) await new Promise(res => { const iv = setInterval(() => {
+    dn.textContent = names[Math.floor(Math.random()*names.length)];
+    if (++ticks > 26){ clearInterval(iv); res(); }
+  }, 90); });
+  dn.textContent = "🎉 Sorteado!"; confetti();
+
+  adminPasswordSession = pw;
+  // Primeiro tenta o banco de dados (Worker + KV). Se falhar, modo local.
+  try {
+    const r = await fetch(API_BASE + "/groups", { method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ groupName, organizer, organizerEmail, value, revealDate, adminPassword: pw, participants: parts, exclusions: excl }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    const g = { groupName, organizer, organizerEmail, value, revealDate, participants: parts, exclusions: excl,
+      drawn: true, version: d.version || 1, drawnAt: d.drawnAt, remoteId: d.id, organizerToken: d.organizerToken,
+      links: d.participants.map(p => p.link), sent: {}, opened: {},
+      audit: (d.transparency || []).map(a => ({...a, public:true})) };
+    saveGroup(g);
+    setTimeout(renderOrganizer, 900);
+    return;
+  } catch (e) { /* cai para o modo local abaixo */ }
+
+  const result = drawAssignments(names, excl);
+  const version = 1, drawnAt = now();
+  const audit = [{ at: drawnAt, public: true, event: `Sorteio realizado (versão ${version}) com ${parts.length} participantes. Resultado travado.` }];
+  const links = [];
+  for (let i = 0; i < parts.length; i++){
+    links.push(await makeSecretLink({ v:version, group:groupName, giver:parts[i].name,
+      receiver:names[result[i]], value, revealDate, organizer, drawnAt, transparency:audit }));
+  }
+  const salt = Math.random().toString(36).slice(2, 10);
+  const g = { groupName, organizer, organizerEmail, value, revealDate, participants: parts, exclusions: excl,
+    drawn: true, version, drawnAt, links, sent: {}, opened: {}, audit,
+    adminSalt: salt, adminHash: await sha256hex(salt + ":" + pw), localOnly: true };
+  saveGroup(g);
+  setTimeout(renderOrganizer, 900);
+}
+
+/* ---------- Painel do admin ---------- */
+async function refreshRemoteStatus(g){
+  if (!g.remoteId) return g;
+  try {
+    const r = await fetch(API_BASE + "/groups/" + g.remoteId + "/status",
+      { headers: { "Authorization": "Bearer " + g.organizerToken } });
+    if (r.ok){
+      const d = await r.json();
+      g.version = d.version; g.drawnAt = d.drawnAt; g.audit = d.audit;
+      g.participants = d.participants.map(p => ({ name:p.name, email:p.email }));
+      g.links = d.participants.map(p => p.link);
+      d.participants.forEach((p,i) => { if (p.sentAt) g.sent[i] = p.sentAt; if (p.openedAt) g.opened[i] = p.openedAt; });
+      saveGroup(g);
+    }
+  } catch (e) {}
+  return g;
+}
+async function renderOrganizer(){
+  let g = loadGroup(); if (!g || !g.drawn) return renderCreate();
+  g = await refreshRemoteStatus(g);
+  const rows = g.participants.map((p,i) => {
+    const link = g.links[i];
+    const msg = `Oi, ${p.name}! 🎁 Você entrou no amigo secreto "${g.groupName}"${g.value ? ` (valor sugerido: ${g.value})` : ""}${g.revealDate ? `, revelação em ${fmtDate(g.revealDate)}` : ""}. Clique para descobrir quem você tirou: ${link}`;
+    return `<tr><td><strong>${esc(p.name)}</strong><br><span class="muted small">${esc(p.email || "sem e-mail")}</span>
+      <div class="row" style="margin-top:6px"><input id="newEmail${i}" type="email" inputmode="email" placeholder="Novo e-mail" style="flex:1;min-width:160px;padding:8px 10px">
+      <button class="sec" onclick="changeEmail(${i})">Trocar e-mail e reenviar</button></div></td>
+    <td>${g.sent[i] ? `<span class="pill ok">enviado ${fmtTs(g.sent[i])}</span>` : '<span class="pill wait">não enviado</span>'}
+    ${g.opened && g.opened[i] ? `<br><span class="pill ok">link aberto ${fmtTs(g.opened[i])}</span>` : ""}</td>
+    <td class="actions">
+      <button class="sec" onclick="resendPerson(${i})">↻ Reenviar</button>
+      <button class="sec" onclick="copyLink(${i})">Copiar link</button>
+      <button class="sec" data-msg="${esc(msg)}" onclick="sendWhats(this,${i})">WhatsApp</button>
+      ${p.email ? `<button class="sec" data-msg="${esc(msg)}" onclick="sendMail(this,${i},'${esc(p.email)}')">E-mail</button>` : ""}
+    </td></tr>`;
+  }).join("");
+  app.innerHTML = `
+  <section class="hero"><h2>🎁 ${esc(g.groupName)}</h2>
+  <p>Sorteado em ${fmtTs(g.drawnAt)} · versão ${g.version} · resultado <strong>travado</strong>${g.value ? ` · valor sugerido: ${esc(g.value)}` : ""}${g.revealDate ? ` · revelação: ${fmtDate(g.revealDate)}` : ""}</p>
+  ${g.remoteId ? `<p class="small muted">Código do grupo para entrar como admin em outro aparelho: <strong>${esc(g.remoteId)}</strong> (com a senha que você criou)</p>` : `<p class="small err">Grupo salvo só neste aparelho: o servidor não respondeu na criação. Reenvio e troca de e-mail funcionam aqui, mas a transparência pública precisa do servidor.</p>`}
+  </section>
+  <div class="card">
+    <h3>Painel do admin: enviar e corrigir</h3>
+    <p class="muted">Você, admin, <strong>não vê quem tirou quem</strong>. Pode reenviar o link de uma pessoa ou trocar o e-mail dela: o sorteio <strong>não muda</strong>, e a ação fica registrada na transparência para todo o grupo ver.</p>
+    <div class="row"><button class="green" onclick="sendAllEmails()">📧 Enviar e-mail para todos</button>
+    <span id="mailStatus" class="muted"></span></div>
+    <table><thead><tr><th>Participante</th><th>Status</th><th>Ações</th></tr></thead><tbody>${rows}</tbody></table>
+  </div>
+  ${transparencyHtml((g.audit || []).filter(a => a.public), g.remoteId)}
+  <div class="card">
+    <h3>Histórico completo do admin</h3>
+    <ul class="audit">${(g.audit || []).map(a => `<li>${fmtTs(a.at)} — ${esc(a.event)}</li>`).join("")}</ul>
+    <div class="row">
+      <button class="sec" onclick="redraw()">Refazer sorteio (registrado para todos)</button>
+      <button class="sec" onclick="renderCreate()">Voltar</button>
+    </div>
+    <p class="muted small">Refazer gera links novos, invalida os antigos, avisa todo o grupo e fica registrado. Nunca acontece sozinho.</p>
+  </div>`;
+}
+function copyLink(i){
+  const g = loadGroup();
+  navigator.clipboard.writeText(g.links[i]).then(() => alert("Link de " + g.participants[i].name + " copiado."));
+}
+function markSent(i, eventText){
+  const g = loadGroup(); g.sent[i] = now();
+  g.audit.push({ at: now(), event: eventText || ("Link enviado para " + g.participants[i].name + ".") });
+  saveGroup(g);
+}
+function sendWhats(btn,i){ markSent(i); window.open("https://wa.me/?text=" + encodeURIComponent(btn.dataset.msg), "_blank"); setTimeout(renderOrganizer, 600); }
+function sendMail(btn,i,email){
+  markSent(i); const g = loadGroup();
+  location.href = "mailto:" + encodeURIComponent(email) + "?subject=" + encodeURIComponent("🎁 Amigo secreto " + g.groupName + ": veja quem você tirou") + "&body=" + encodeURIComponent(btn.dataset.msg);
+  setTimeout(renderOrganizer, 600);
+}
+async function askAdminPassword(){
+  if (adminPasswordSession) return adminPasswordSession;
+  const pw = prompt("Senha do admin:");
+  if (pw) adminPasswordSession = pw;
+  return pw || "";
+}
+async function adminApi(path, body){
+  const g = loadGroup();
+  const pw = await askAdminPassword();
+  const r = await fetch(API_BASE + "/groups/" + g.remoteId + path, { method:"POST",
+    headers: { "Content-Type":"application/json", "Authorization":"Bearer " + g.organizerToken },
+    body: JSON.stringify({ ...(body || {}), adminPassword: pw }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+  return d;
+}
+async function resendPerson(i){
+  const g = loadGroup(), p = g.participants[i];
+  if (!confirm(`Reenviar o link secreto para ${p.name}? O sorteio não muda e isso fica registrado na transparência para todo o grupo.`)) return;
+  if (g.remoteId){
+    try {
+      const d = await adminApi(`/participants/${i}/resend`, {});
+      markSent(i, `O admin reenviou o link secreto para ${p.name}. O sorteio não mudou.`);
+      const g2 = loadGroup(); g2.audit = g2.audit.filter(a => a.public).concat([{at:now(),public:true,event:`O admin reenviou o link secreto para ${p.name}. O sorteio não mudou.`}]);
+      saveGroup(g2);
+      alert(d.emailSent ? `E-mail reenviado para ${p.name}. Todo o grupo foi avisado do registro.`
+        : `Reenvio registrado na transparência. O e-mail automático ainda não saiu (${d.reason || "sem chave de envio"}): use WhatsApp ou copie o link.`);
+      return renderOrganizer();
+    } catch (e) {
+      if (String(e.message).includes("404") || String(e.message).includes("rota")) {
+        alert("O servidor ainda está na versão antiga e não aceita reenvio registrado. Use WhatsApp ou copie o link por enquanto.");
+        return;
+      }
+      alert("Não consegui reenviar: " + e.message); return;
+    }
+  }
+  markSent(i, `O admin reenviou o link secreto para ${p.name}. O sorteio não mudou.`);
+  alert("Reenvio registrado neste aparelho. Envie pelo WhatsApp ou copie o link.");
+  renderOrganizer();
+}
+async function changeEmail(i){
+  const g = loadGroup(), p = g.participants[i];
+  const email = $$("#newEmail" + i).value.trim().toLowerCase();
+  if (!validEmail(email)) return alert("Digite o novo e-mail válido de " + p.name + ".");
+  if (g.participants.some((q,j) => j !== i && q.email.toLowerCase() === email))
+    return alert("Esse e-mail já é de outra pessoa do grupo. Troca bloqueada para ninguém receber o link de outra pessoa.");
+  if (!confirm(`Trocar o e-mail de ${p.name} para ${email} e reenviar o link? O sorteio não muda. No registro público aparece o destino mascarado (${maskEmail(email)}) e o e-mail antigo recebe aviso da troca.`)) return;
+  if (g.remoteId){
+    try {
+      let d;
+      try { d = await adminApi(`/participants/${i}/change-email`, { email }); }
+      catch (e1) {
+        if (String(e1.message).includes("email_do_organizador")) {
+          if (!confirm("⚠️ Esse é o e-mail do organizador. Se continuar, o link de " + p.name + " vai para o organizador e isso fica registrado em destaque para todo o grupo. Confirmar mesmo assim?")) return;
+          d = await adminApi(`/participants/${i}/change-email`, { email, confirmSensitive: true });
+        } else if (String(e1.message).includes("email_de_outro_participante") || String(e1.message).includes("email_duplicado")) {
+          return alert("Esse e-mail já é de outra pessoa do grupo. Troca bloqueada.");
+        } else throw e1;
+      }
+      const g2 = loadGroup(); g2.participants[i].email = email; g2.sent[i] = now();
+      g2.audit.push({ at: now(), public: true, event: `O admin trocou o e-mail de ${p.name} para ${maskEmail(email)} e reenviou o link secreto para o novo e-mail. O sorteio não mudou.` });
+      saveGroup(g2);
+      alert(d.emailSent ? `E-mail trocado e link reenviado para ${p.name}. Todo o grupo foi avisado do registro.`
+        : `E-mail trocado e registrado na transparência. O envio automático ainda não saiu (${d.reason || "sem chave de envio"}): copie o link ou mande por WhatsApp.`);
+      return renderOrganizer();
+    } catch (e) {
+      if (String(e.message).includes("404") || String(e.message).includes("rota")) {
+        alert("O servidor ainda está na versão antiga e não aceita troca de e-mail registrada. Por enquanto, copie o link e mande para o e-mail novo pelo seu correio.");
+        return;
+      }
+      alert("Não consegui trocar: " + e.message); return;
+    }
+  }
+  const g2 = loadGroup(); g2.participants[i].email = email; g2.sent[i] = now();
+  g2.audit.push({ at: now(), public: true, event: `O admin trocou o e-mail de ${p.name} para ${maskEmail(email)} e reenviou o link secreto para o novo e-mail. O sorteio não mudou.` });
+  saveGroup(g2);
+  alert("E-mail trocado neste aparelho e registrado. Copie o link ou envie pelo botão E-mail.");
+  renderOrganizer();
+}
+async function sendAllEmails(){
+  const g = loadGroup(); const st = $$("#mailStatus");
+  if (!g.remoteId){ st.textContent = "Grupo local: envie por WhatsApp ou pelo seu e-mail, um por um."; return; }
+  st.textContent = "Enviando…";
+  try {
+    const d = await adminApi("/send-emails", {});
+    st.textContent = d.emailConfigured
+      ? "E-mails enviados: " + d.sent + " de " + g.participants.length + "."
+      : "O envio automático ainda não está ligado. Use WhatsApp ou copie os links.";
+    if (d.sent) setTimeout(renderOrganizer, 800);
+  } catch (e){ st.textContent = "Não consegui enviar agora (" + e.message + "). Use WhatsApp ou copie os links."; }
+}
+async function redraw(){
+  const g = loadGroup();
+  const pw = await askAdminPassword();
+  if (!pw) return;
+  if (g.localOnly || !g.remoteId){
+    if (await sha256hex(g.adminSalt + ":" + pw) !== g.adminHash) return alert("Senha do admin incorreta.");
+  }
+  if (!confirm("Refazer o sorteio de verdade? Os links antigos param de valer, todo o grupo é avisado e isso fica registrado na transparência.")) return;
+  if (g.remoteId){
+    try {
+      const d = await adminApi("/redraw", {});
+      g.version = d.version; g.drawnAt = now(); g.sent = {}; g.opened = {};
+      g.links = d.participants.map(p => p.link);
+      g.audit.push({ at: now(), public: true, event: `Sorteio refeito explicitamente pelo admin (versão ${d.version}). Links anteriores invalidados.` });
+      saveGroup(g); confetti(); return renderOrganizer();
+    } catch (e){ return alert("Não consegui refazer: " + e.message); }
+  }
+  const names = g.participants.map(p => p.name);
+  const result = drawAssignments(names, g.exclusions);
+  if (!result) return alert("Com essas exclusões o sorteio é impossível.");
+  g.version++; g.drawnAt = now(); g.sent = {}; g.opened = {};
+  g.audit.push({ at: now(), public: true, event: `Sorteio refeito explicitamente pelo admin (versão ${g.version}). Links anteriores invalidados.` });
+  g.links = [];
+  for (let i = 0; i < g.participants.length; i++){
+    g.links.push(await makeSecretLink({ v:g.version, group:g.groupName, giver:g.participants[i].name,
+      receiver:names[result[i]], value:g.value, revealDate:g.revealDate, organizer:g.organizer,
+      drawnAt:g.drawnAt, transparency:g.audit.filter(a => a.public) }));
+  }
+  saveGroup(g); confetti(); renderOrganizer();
+}
+
+/* ---------- Entrar como admin em outro aparelho ---------- */
+function renderAdminLogin(msg = ""){
+  app.innerHTML = `
+  <section class="hero"><h2>🔐 Painel do admin</h2>
+  <p>Entre com o código do grupo e a senha que você criou no sorteio para reenviar links ou corrigir e-mails. O admin nunca vê quem tirou quem.</p></section>
+  <div class="card">
+    <label>Código do grupo</label><input id="adminGroupId" placeholder="Ex.: a1b2c3d4e5f6g7h8" autocomplete="off">
+    <label>Senha do admin</label><input id="adminLoginPw" type="password" autocomplete="current-password">
+    ${msg ? `<p class="err">${esc(msg)}</p>` : ""}
+    <button class="big green" onclick="doAdminLogin()">Entrar</button>
+    <p class="small"><a href="${location.pathname}">Criar um novo amigo secreto</a></p>
+  </div>`;
+}
+async function doAdminLogin(){
+  const id = $$("#adminGroupId").value.trim(), pw = $$("#adminLoginPw").value;
+  if (!id || !pw) return renderAdminLogin("Preencha o código do grupo e a senha.");
+  try {
+    const r = await fetch(API_BASE + "/groups/" + encodeURIComponent(id) + "/admin-login",
+      { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ adminPassword: pw }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error === "senha_incorreta" ? "Senha incorreta." :
+      d.error === "grupo_nao_encontrado" ? "Grupo não encontrado. Confira o código." :
+      "O servidor ainda não aceita login de admin (versão antiga).");
+    adminPasswordSession = pw;
+    const g = { groupName:d.groupName, organizer:d.organizer, value:d.value, revealDate:d.revealDate,
+      participants:d.participants.map(p => ({name:p.name, email:p.email})), exclusions:[],
+      drawn:true, version:d.version, drawnAt:d.drawnAt, remoteId:d.id, organizerToken:"",
+      links:d.participants.map(p => p.link), sent:{}, opened:{}, audit:d.audit };
+    d.participants.forEach((p,i) => { if (p.sentAt) g.sent[i] = p.sentAt; if (p.openedAt) g.opened[i] = p.openedAt; });
+    saveGroup(g);
+    renderOrganizer();
+  } catch (e){ renderAdminLogin(e.message); }
+}
+
+/* ---------- Transparência pública ---------- */
+async function renderTransparency(groupId){
+  app.innerHTML = `<div class="card" style="text-align:center"><p class="muted">Carregando o registro do grupo…</p></div>`;
+  try {
+    const r = await fetch(API_BASE + "/groups/" + encodeURIComponent(groupId) + "/transparency");
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || r.status);
+    app.innerHTML = `
+    <section class="hero"><h2>🔎 ${esc(d.groupName)}</h2>
+    <p>Registro público do amigo secreto${d.organizer ? " organizado por " + esc(d.organizer) : ""}. Sorteado em ${fmtTs(d.drawnAt)} · versão ${d.version} · ${d.participants.length} participantes: ${d.participants.map(esc).join(", ")}.</p></section>
+    ${transparencyHtml(d.audit, d.id)}
+    <div class="card"><p class="muted">Aqui aparece toda ação do admin: reenvio de link, troca de e-mail e refazer o sorteio, com data e hora. Quem tirou quem nunca aparece.</p>
+    <p><a href="${location.pathname}">Criar meu amigo secreto</a></p></div>`;
+  } catch (e){
+    app.innerHTML = `<div class="card" style="text-align:center"><div style="font-size:64px">🔒</div>
+    <h2>Registro não encontrado</h2><p class="muted">Confira o endereço ou peça o link atual para o organizador.</p>
+    <p><a href="${location.pathname}">Criar meu amigo secreto</a></p></div>`;
+  }
+}
+
+/* ---------- Revelação com suspense ---------- */
+async function renderReveal(token){
+  let data = null;
+  // Link do servidor (?t=) primeiro; link local cifrado tem ponto no meio.
+  if (!token.includes(".")){
+    try { const r = await fetch(API_BASE + "/reveal/" + encodeURIComponent(token)); if (r.ok) data = await r.json(); } catch (e) {}
+  }
+  if (!data){ try { data = await openSecretLink(token); } catch (e) {} }
+  if (!data && token.includes(".")){
+    try { const r = await fetch(API_BASE + "/reveal/" + encodeURIComponent(token)); if (r.ok) data = await r.json(); } catch (e) {}
+  }
+  if (!data){
+    app.innerHTML = `<div class="card" style="text-align:center"><div style="font-size:64px">🔒</div>
+    <h2>Este link não vale mais</h2><p class="muted">Ele pode ter sido substituído por um sorteio novo. Peça o link atual para o organizador.</p>
+    <p><a href="${location.pathname}">Criar meu amigo secreto</a></p></div>`;
+    return;
+  }
+  app.innerHTML = `
+  <section class="hero"><h2>🎄 ${esc(data.group)}</h2>
+  <p>Oi, <strong>${esc(data.giver)}</strong>! ${data.organizer ? esc(data.organizer) + " organizou este amigo secreto." : ""} Seu presente está aqui, guardado a sete chaves…</p></section>
+  <div class="card revealStage" id="revealCard">
+    <div class="sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <button class="gift" id="giftBtn" aria-label="Abrir presente">🎁</button>
+    <p class="muted" id="revealHint">Toque no presente quando estiver pronto…</p>
+  </div>
+  ${transparencyHtml(data.transparency || [], data.groupId || "")}`;
+  $$("#giftBtn").onclick = () => suspenseReveal(data);
+}
+async function suspenseReveal(data){
+  const card = $$("#revealCard");
+  const wait = ms => new Promise(r => setTimeout(r, reducedMotion() ? 0 : ms));
+  card.innerHTML = `<div class="gift shaking" aria-hidden="true">🎁</div><p class="suspense">Preparando seu segredo…</p>`;
+  await wait(900);
+  card.innerHTML = `<div class="gift shaking hard" aria-hidden="true">🎁</div><p class="suspense">Quem será, quem será…</p>`;
+  await wait(1100);
+  card.innerHTML = `<div class="countdown" aria-hidden="true">3</div><p class="suspense">Segura o coração…</p>`;
+  await wait(650);
+  card.innerHTML = `<div class="countdown" aria-hidden="true">2</div><p class="suspense">Quase lá…</p>`;
+  await wait(650);
+  card.innerHTML = `<div class="countdown" aria-hidden="true">1</div><p class="suspense">Agora!</p>`;
+  await wait(650);
+  confetti(true);
+  card.innerHTML = `
+    <div class="burst" aria-hidden="true">✨🎉✨</div>
+    <p class="muted">Você tirou…</p>
+    <div class="revealName">${esc(data.receiver)}</div>
+    ${data.value ? `<p>Valor sugerido: <strong>${esc(data.value)}</strong></p>` : ""}
+    ${data.revealDate ? `<p>Revelação: <strong>${fmtDate(data.revealDate)}</strong></p>` : ""}
+    <p class="muted small">Guarde segredo! 🤫 Só você viu este nome.</p>
+    <button class="sec" onclick="confetti(true)">🎉 Comemorar de novo</button>`;
+}
+
+/* ---------- Roteamento ---------- */
+function routeAmigo(){
+  const h = location.hash;
+  if (h.startsWith("#/revelar/")) return renderReveal(h.slice(10));
+  if (h.startsWith("#/transparencia/")) return renderTransparency(h.slice(16));
+  if (h === "#/admin") return renderAdminLogin();
+  const t = new URLSearchParams(location.search).get("t");
+  if (t) return renderReveal(t);
+  renderCreate();
+}
 
 function renderAmigoNew(v){
   const host=document.createElement("div"); v.appendChild(host);
